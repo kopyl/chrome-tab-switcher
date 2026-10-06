@@ -1,0 +1,21 @@
+import SwiftUI
+
+struct GeneralSettingsView: View {
+    
+    @AppStorage(
+        Store.moveAppOutOfBackgroundWhenChromeClosesStoreKey,
+        store: Store.userDefaults
+    ) private var moveAppOutOfBackgroundWhenChromeCloses: Bool = Store.moveAppOutOfBackgroundWhenChromeClosesDefaultValue
+    
+    @ObservedObject var appState: AppState
+    
+    var body: some View {
+        HStack {
+            ToggleView(isOn: !$moveAppOutOfBackgroundWhenChromeCloses, text: "Keep app in background when Chrome closes")
+        }
+        .padding(.top, 10)
+        .padding(.horizontal, 30)
+        Spacer()
+        .frame(minWidth: 444, maxWidth: 444, minHeight: 340, maxHeight: 340)
+    }
+}

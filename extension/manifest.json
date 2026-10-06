@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Finder for Chrome",
+  "version": "1.0.0",
+  "description": "The native Tab Finder switcher for Google Chrome. Requires the included macOS companion app.",
+  "minimum_chrome_version": "121",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0EDKxAyX+ZCAGU7rdPAMCtXJj/C3cmXmFt7wGMan7hH5CmORoHGuUw+/gag7FVTya+1xfsKH+9duXdIV1mONgC3mjy5AMiq9U8G90CZAXLvjHBCd8ZWlOymMYcYgE71qFpqInKQ7QZpCuWCblhwEljVRsy7MBChYgMtL5kahQzKzP46I2jQQQTwoFgwqAN1d9oFzrkt1AAyaxyjDjwRS/Bx0A363YB6rFi9OBJrZ7dpyNVDYHBo6T+Kh0BeQp7XENorAwAHqwjBteBOcS29nujjjUkzh9/xc2FnpBiaZp8cOu5N4LtGDaIuoTDYznuNBcj/RmYrRXFWqS8K3u+R/GwIDAQAB",
+  "permissions": [
+    "tabs",
+    "storage",
+    "nativeMessaging",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "incognito": "not_allowed",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Tab Finder for Chrome",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "128": "icons/128.png"
+  }
+}
