@@ -171,8 +171,6 @@ final class TabItemView: NSView {
             firstColumnLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
             seconColumnLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         }
-        
-        setupTrackingArea()
     }
 
     required init(coder: NSCoder) {
@@ -183,7 +181,19 @@ final class TabItemView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         updateHighlighting()
     }
-    
+
+    /// Tab views are recreated on every render (e.g. after closing a tab), and tracking areas
+    /// don't fire until the cursor moves, so restore the hover state for a stationary cursor
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil, trackingAreas.isEmpty else { return }
+        let isMouseInside = isMouseInVisibleRect
+        setupTrackingArea(assumeInside: isMouseInside)
+        if isMouseInside {
+            closeButonView.isHidden = false
+        }
+    }
+
     override func mouseDown(with event: NSEvent) {
         appState.indexOfTabToSwitchTo = tab.renderIndex
         hideTabsPanelAndSwitchTabs()
@@ -337,8 +347,10 @@ final class TabItemView: NSView {
         totalSwipeDistance = distance
     }
     
-    private func setupTrackingArea() {
-        let options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+    /// `assumeInside` makes AppKit send `mouseExited` when a cursor that was already inside leaves
+    private func setupTrackingArea(assumeInside: Bool) {
+        var options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+        if assumeInside { options.insert(.assumeInside) }
         self.addTrackingArea(NSTrackingArea(rect: self.contentView.bounds, options: options, owner: self, userInfo: nil))
     }
     

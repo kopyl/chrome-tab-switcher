@@ -133,3 +133,12 @@ func makeSwipeActionView(target: Any, action: Selector) -> NSViewWithDynamicAppe
     
     return buttonContainerView
 }
+
+extension NSView {
+    /// whether the cursor is currently over the visible (unclipped) part of the view
+    var isMouseInVisibleRect: Bool {
+        guard let window else { return false }
+        let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return visibleRect.contains(point)
+    }
+}

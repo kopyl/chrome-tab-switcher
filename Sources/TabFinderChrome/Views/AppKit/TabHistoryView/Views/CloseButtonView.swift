@@ -19,9 +19,8 @@ final class CloseButtonView: NSView {
         
         button.target = self
         button.action = #selector(closeButtonPressed)
-        
-        setupTrackingArea()
-        
+
+
         self.addSubview(button)
         self.addSubview(hoverBackgroundView)
         self.translatesAutoresizingMaskIntoConstraints = false
@@ -42,6 +41,17 @@ final class CloseButtonView: NSView {
         self.hoverBackgroundView.layer?.backgroundColor = NSColor.lightGrey.cgColorAppearanceFix
     }
     
+    /// frame is only known after layout; restore hover state if the cursor is already over the button
+    override func layout() {
+        super.layout()
+        guard window != nil, trackingAreas.isEmpty else { return }
+        let isMouseInside = isMouseInVisibleRect
+        setupTrackingArea(assumeInside: isMouseInside)
+        if isMouseInside {
+            self.hoverBackgroundView.layer?.opacity = 1
+        }
+    }
+
     override func mouseMoved(with event: NSEvent) {
         self.hoverBackgroundView.layer?.opacity = 1
     }
@@ -50,8 +60,9 @@ final class CloseButtonView: NSView {
         self.hoverBackgroundView.layer?.opacity = 0
     }
     
-    func setupTrackingArea() {
-        let options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+    func setupTrackingArea(assumeInside: Bool) {
+        var options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+        if assumeInside { options.insert(.assumeInside) }
         self.addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil))
     }
     
