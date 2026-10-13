@@ -144,6 +144,11 @@ chrome.windows.onFocusChanged.addListener(id => enqueue(async () => {
   scheduleSnapshot();
 }));
 chrome.windows.onRemoved.addListener(() => scheduleSnapshot());
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== 'duplicate-tab') return;
+  const target = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  if (target && !target.incognito) await chrome.tabs.duplicate(target.id).catch(() => {});
+});
 chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === 'reconnect') connect(); });
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
