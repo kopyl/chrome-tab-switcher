@@ -11,6 +11,28 @@ struct Tab: Codable, Identifiable, Hashable {
     var title: String
     var url: URL?
     var host: String { (url?.host ?? "").replacingOccurrences(of: "www.", with: "") }
+
+    init(id: Int, windowId: Int, index: Int, renderIndex: Int = 0, title: String, url: URL?) {
+        self.id = id; self.windowId = windowId; self.index = index
+        self.renderIndex = renderIndex; self.title = title; self.url = url
+    }
+
+    /// `URL`'s own decoding throws on strings that its strict parser rejects (e.g. `|` in query
+    /// strings, which Chrome allows). One such history entry used to make the whole snapshot
+    /// undecodable, so the switcher found no tabs. Fall back to a percent-encoded URL, else nil.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        windowId = try c.decode(Int.self, forKey: .windowId)
+        index = try c.decode(Int.self, forKey: .index)
+        renderIndex = try c.decodeIfPresent(Int.self, forKey: .renderIndex) ?? 0
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        url = (try? c.decodeIfPresent(String.self, forKey: .url)).flatMap { string in
+            URL(string: string) ?? string
+                .addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed.union(["#", "%"]))
+                .flatMap(URL.init(string:))
+        }
+    }
 }
 
 struct Tabs {
