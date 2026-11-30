@@ -108,8 +108,20 @@ KeyboardShortcuts.onKeyDown(for: .openTabsList) {
 
 func isUserHoldingShortcutModifiers(event: NSEvent? = nil) -> Bool {
     guard let shortcut = KeyboardShortcuts.Name.openTabsList.shortcut else { return false }
-    let modifiersToCheck = event?.modifierFlags ?? NSEvent.modifierFlags
+    /// Without an event, query the live keyboard state from the window server. The modifier release can
+    /// happen before the panel becomes key, in which case this app never receives the `.flagsChanged` event.
+    let modifiersToCheck = event?.modifierFlags
+        ?? NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.combinedSessionState).rawValue))
     return modifiersToCheck.contains(shortcut.modifiers)
+}
+
+/// Handles a quick "press and release" of the shortcut: if the modifiers were already released by the time
+/// the panel is ready to receive keyboard events, the `.flagsChanged` event went to Chrome instead of us.
+func switchTabsIfShortcutModifiersReleased() {
+    guard appState.isTabsPanelOpen,
+          !appState.isTabsSwitcherNeededToStayOpen,
+          !isUserHoldingShortcutModifiers() else { return }
+    hideTabsPanelAndSwitchTabs()
 }
 
 func setIndexOfTabToSwitchToForEmptyTexField() {
@@ -150,6 +162,8 @@ func handleHotKeyPress() {
     (tabsPanel?.contentViewController as? TabHistoryView)?.updateTabsHeaderViews()
     (tabsPanel?.contentViewController as? TabHistoryView)?.renderTabs()
     (tabsPanel?.contentViewController as? TabHistoryView)?.updateSearchFieldPlaceholderText()
+    
+    switchTabsIfShortcutModifiersReleased()
 }
 
 var greetingWindow: NSWindow?
@@ -231,6 +245,13 @@ class Panel: NSPanel {
         )
         self.titlebarAppearsTransparent = true
         self.contentViewController = NSHostingController(rootView: view)
+    }
+    
+    /// Keyboard events reach the local monitor only once the panel is key; a modifier release that
+    /// happened before that moment is caught here.
+    override func becomeKey() {
+        super.becomeKey()
+        switchTabsIfShortcutModifiersReleased()
     }
     
     init(view: some NSViewController, styleMask: NSWindow.StyleMask = [.nonactivatingPanel]) {
