@@ -29,15 +29,18 @@ do {
     let timer = DispatchSource.makeTimerSource(queue: ioQueue)
     timer.schedule(deadline: .now(), repeating: .milliseconds(50))
     timer.setEventHandler {
-        do {
-            let files = try FileManager.default.contentsOfDirectory(at: commands, includingPropertiesForKeys: nil)
-            for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where file.pathExtension == "json" {
-                let data = try Data(contentsOf: file)
-                try FileManager.default.removeItem(at: file)
-                try NativeMessage.write(data, to: output)
+        // GCD does not reliably drain autoreleased Foundation objects per tick.
+        autoreleasepool {
+            do {
+                let files = try FileManager.default.contentsOfDirectory(at: commands, includingPropertiesForKeys: nil)
+                for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where file.pathExtension == "json" {
+                    let data = try Data(contentsOf: file)
+                    try FileManager.default.removeItem(at: file)
+                    try NativeMessage.write(data, to: output)
+                }
+            } catch {
+                FileHandle.standardError.write(Data("Bridge write failed: \(error)\n".utf8))
             }
-        } catch {
-            FileHandle.standardError.write(Data("Bridge write failed: \(error)\n".utf8))
         }
     }
     timer.resume()
@@ -46,21 +49,28 @@ do {
         ioQueue.sync { try? FileManager.default.removeItem(at: directory) }
     }
     try NativeMessage.write(JSONSerialization.data(withJSONObject: ["type": "ready"]), to: output)
-    while let data = try NativeMessage.read(from: .standardInput) {
-        guard var message = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let type = message["type"] as? String else { continue }
-        switch type {
-        case "snapshot":
-            message["hostPID"] = ProcessInfo.processInfo.processIdentifier
-            try BridgePaths.write(JSONSerialization.data(withJSONObject: message),
-                                  to: directory.appendingPathComponent("snapshot.json"))
-        case "result":
-            guard let id = message["requestID"] as? String, UUID(uuidString: id) != nil else { continue }
-            try BridgePaths.write(data, to: results.appendingPathComponent(id + ".json"))
-        case "show": openCompanion()
-        default: break
+    // The main thread has no run loop, so nothing drains its autorelease pool.
+    // Without a per-message pool every snapshot's Foundation objects leak.
+    func handleNextMessage() throws -> Bool {
+        try autoreleasepool {
+            guard let data = try NativeMessage.read(from: .standardInput) else { return false }
+            guard var message = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let type = message["type"] as? String else { return true }
+            switch type {
+            case "snapshot":
+                message["hostPID"] = ProcessInfo.processInfo.processIdentifier
+                try BridgePaths.write(JSONSerialization.data(withJSONObject: message),
+                                      to: directory.appendingPathComponent("snapshot.json"))
+            case "result":
+                guard let id = message["requestID"] as? String, UUID(uuidString: id) != nil else { return true }
+                try BridgePaths.write(data, to: results.appendingPathComponent(id + ".json"))
+            case "show": openCompanion()
+            default: break
+            }
+            return true
         }
     }
+    while try handleNextMessage() {}
 } catch {
     FileHandle.standardError.write(Data("Native messaging failed: \(error)\n".utf8))
     try? FileManager.default.removeItem(at: directory)
